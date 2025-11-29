@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulador Chery</title>
+  <style>
+    :root{--chery-red:#d7263d;--chery-dark:#222;--card:#fff}
+    body { font-family: Inter, Arial, sans-serif; background:#f4f4f6; color:var(--chery-dark); padding:24px; }
+    .container{max-width:760px;margin:24px auto}
+    .card { background:var(--card); padding:20px; border-radius:10px; box-shadow:0 6px 18px rgba(0,0,0,0.08); }
+    h1{color:var(--chery-red); margin:0 0 10px}
+    label{display:block; font-weight:600; margin-top:12px}
+    select,input{width:100%;padding:10px;margin-top:6px;border-radius:8px;border:1px solid #dcdcdc}
+    .row{display:flex;gap:12px}
+    .row .col{flex:1}
+    button{background:var(--chery-red);color:white;border:none;padding:12px;border-radius:8px;font-weight:700;margin-top:14px;cursor:pointer}
+    #resultado{margin-top:16px;padding:12px;border-radius:8px;background:#fff3f3;border:1px solid rgba(215,38,46,0.12);font-size:18px}
+    .meta{font-size:13px;color:#666;margin-top:8px}
+    table{width:100%;border-collapse:collapse;margin-top:14px}
+    th,td{padding:8px;border-bottom:1px solid #eee;text-align:left}
+    .small{font-size:13px;color:#555}
+    .inline{display:inline-block;margin-left:8px}
+    .currency-toggle{margin-top:10px}
+    footer{font-size:13px;color:#666;margin-top:18px}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>Simulador Chery</h1>
+      <p class="small">Elegí línea, plazo y monto.</p>
+
+      <label for="linea">Línea de financiación</label>
+      <select id="linea">
+        <option value="trad_autos_okm">LÍNEA TRADICIONAL - AUTOS OKM</option>
+        <option value="trad_autos_usados">LÍNEA TRADICIONAL - AUTOS USADOS</option>
+        <option value="linea_dolares">LÍNEA DÓLARES - OKM/USADOS (USD)</option>
+        <option value="uva_autos">LÍNEA UVA - AUTOS</option>
+      </select>
+
+      <div class="row">
+        <div class="col">
+          <label for="plazo">Plazo (meses)</label>
+          <select id="plazo"></select>
+        </div>
+        <div class="col">
+          <label for="moneda">Moneda</label>
+          <select id="moneda">
+            <option value="ARS">ARS</option>
+            <option value="USD">USD</option>
+          </select>
+        </div>
+      </div>
+
+      <label for="monto">Monto a financiar (sin separador) — ej: 22000000</label>
+      <input id="monto" type="number" placeholder="Ej: 22000000" />
+
+      
+
+      <button onclick="calcular()">Calcular cuota</button>
+
+      <div id="resultado">—</div>
+
+      <div id="detalle" class="meta"></div>
+
+      <table id="tablaDatos" aria-hidden="true"></table>
+
+      <footer>
+        * Todas las cuotas y cargos en la pauta están referidos a cada $100.000 financiados (salvo que la línea indique USD). Si no se contrata seguro Santander se suman +2 puntos a la tasa según pauta.
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    // Datos con cuota promedio por $100.000 (según pauta comercial)
+    const datos = {
+      trad_autos_okm: {
+        moneda: 'ARS',
+        plazos: {
+          '12': { cuotaPromedio:11225, tasa:0.65, cft:'114,21%' },
+          '18': { cuotaPromedio:9524, tasa:0.65, cft:'114,21%' },
+          '24': { cuotaPromedio:8253, tasa:0.65, cft:'114,21%' },
+          '36': { cuotaPromedio:7125, tasa:0.65, cft:'114,21%' },
+          '48': { cuotaPromedio:6683, tasa:0.65, cft:'114,21%' }
+        }
+      },
+      trad_autos_usados: {
+        moneda: 'ARS',
+        plazos: {
+          '12': { cuotaPromedio:12518, tasa:0.695, cft:'125,42%' },
+          '18': { cuotaPromedio:9834, tasa:0.695, cft:'125,42%' },
+          '24': { cuotaPromedio:8581, tasa:0.695, cft:'125,42%' },
+          '36': { cuotaPromedio:7488, tasa:0.695, cft:'125,42%' },
+          '48': { cuotaPromedio:7074, tasa:0.695, cft:'125,42%' },
+          '60': { cuotaPromedio:6905, tasa:0.695, cft:'125,42%' }
+        }
+      },
+      linea_dolares: {
+        moneda: 'USD',
+        plazos: {
+          '24': { cuotaPromedio:29072, tasa:0.105, cft:'13,11%' },
+          '36': { cuotaPromedio:20722, tasa:0.11, cft:'13,75%' },
+          '48': { cuotaPromedio:16668, tasa:0.115, cft:'14,40%' },
+          '60': { cuotaPromedio:14535, tasa:0.125, cft:'15,70%' }
+        }
+      },
+      uva_autos: {
+        moneda: 'ARS',
+        plazos: {
+          '12': { cuotaPromedio:9987, tasa:0.29, cft:'41,32%' },
+          '18': { cuotaPromedio:7203, tasa:0.29, cft:'41,32%' },
+          '24': { cuotaPromedio:5828, tasa:0.29, cft:'41,32%' },
+          '36': { cuotaPromedio:4487, tasa:0.29, cft:'41,32%' },
+          '48': { cuotaPromedio:3849, tasa:0.29, cft:'41,32%' },
+          '60': { cuotaPromedio:3491, tasa:0.29, cft:'41,32%' }
+        }
+      }
+    };
+
+    const lineaSelect = document.getElementById('linea');
+    const plazoSelect = document.getElementById('plazo');
+    const monedaSelect = document.getElementById('moneda');
+
+    function poblarPlazos() {
+      const key = lineaSelect.value;
+      plazoSelect.innerHTML = '';
+      const plazos = Object.keys(datos[key].plazos);
+      plazos.forEach(p => {
+        const opt = document.createElement('option'); opt.value = p; opt.textContent = p + ' meses'; plazoSelect.appendChild(opt);
+      });
+      monedaSelect.value = datos[key].moneda;
+    }
+
+    lineaSelect.addEventListener('change', poblarPlazos);
+    window.addEventListener('load', poblarPlazos);
+
+    function formatMoney(n, moneda) {
+      const v = Math.round(n).toLocaleString();
+      return (moneda === 'USD' ? 'U$S ' : '$') + v;
+    }
+
+    function calcular() {
+      const key = lineaSelect.value;
+      const plazo = plazoSelect.value;
+      const monto = Number(document.getElementById('monto').value);
+      const moneda = monedaSelect.value;
+      if (!monto || monto <= 0) { alert('Ingresá un monto válido'); return; }
+
+      const info = datos[key].plazos[plazo];
+      // Calculo según cuota promedio: cuota = monto * (cuotaPromedio / 100000)
+      const factor = info.cuotaPromedio / 100000;
+      const cuota = monto * factor;
+
+      document.getElementById('resultado').innerHTML = `Cuota estimada a <strong>${plazo} meses</strong>:<br><strong>${formatMoney(cuota, moneda)}</strong>`;
+
+      // opciones alternativas: mostrar otras cuotas dependiendo del mismo monto
+      let tabla = `<tr><th>Plazo</th><th>Cuota estimada</th></tr>`;
+      for (const p in datos[key].plazos) {
+        const it = datos[key].plazos[p];
+        const c = monto * (it.cuotaPromedio/100000);
+        const highlight = (p === plazo) ? ' style="font-weight:700; color: var(--chery-red)"' : '';
+        tabla += `<tr${highlight}><td>${p} meses</td><td>${formatMoney(c, moneda)}</td></tr>`;
+      }
+      document.getElementById('tablaDatos').innerHTML = tabla;
+
+      // detalle reducido
+      const detalle = [];
+      detalle.push(`<strong>Línea:</strong> ${lineaSelect.options[lineaSelect.selectedIndex].text}`);
+      detalle.push(`<strong>Plazo elegido:</strong> ${plazo} meses`);
+      detalle.push(`<strong>TNA:</strong> ${info.tasa ? (info.tasa*100).toFixed(2)+'%' : '—'}`);
+      detalle.push(`<strong>CFT:</strong> ${info.cft || '—'}`);
+      document.getElementById('detalle').innerHTML = detalle.join(' · ');
+    }
+  </script>
+</body>
+</html>
